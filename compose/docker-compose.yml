@@ -1,0 +1,43 @@
+version: "3"
+
+networks:
+  lab_backend:
+    external: true
+
+services:
+  # https://docs.sonarqube.org/latest/requirements/requirements/
+  # sudo sysctl -w vm.max_map_count=262144 # 524288
+  # sudo sysctl -w fs.file-max=131072
+  # sudo ulimit -n 131072
+  # sudo ulimit -u 8192
+  sonarqube:
+    image: sonarqube:lts-community
+    hostname: sonarqube
+    container_name: sonarqube
+    restart: unless-stopped
+    networks: [lab_backend]
+    env_file: [env.ini]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sonarqube.rule=Host(`sonarqube-192.168.0.100.nip.io`)"
+      - "traefik.http.routers.sonarqube.entrypoints=web"
+      - "traefik.http.services.sonarqube.loadbalancer.server.port=9000"
+    volumes:
+      - ./config:/opt/sonarqube/conf
+      - ./tmp/docker_data/data:/opt/sonarqube/data
+      - ./tmp/docker_data/extensions:/opt/sonarqube/extensions
+      - ./tmp/docker_data/bundled-plugins:/opt/sonarqube/lib/bundled-plugins
+
+  sonardb:
+    image: postgres
+    hostname: sonardb
+    container_name: sonardb
+    restart: unless-stopped
+    networks: [lab_backend]
+    env_file: [db.ini]
+    volumes:
+      - ./tmp/docker_data/postgresql_data:/var/lib/postgresql/data
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
